@@ -499,17 +499,22 @@ async def cmd_preview(message: types.Message):
     if message.from_user.id != config.ADMIN_ID:
         return
     await message.answer("Готовлю пост…")
-    news = await NewsParser.fetch_rss(
-        await db.get_keywords(), await db.get_sources(), await db.get_brands()
-    )
-    for item in news:
-        if await db.url_exists(item['url']):
-            continue
-        _, text, kb = await queue_manager.render(item)
-        await queue_manager._send_post(item, text, kb, chat_id=message.chat.id)
-        return await message.answer(
-            "👆 Так пост выйдет в канал. В канал он не отправлен."
+    try:
+        news = await NewsParser.fetch_rss(
+            await db.get_keywords(), await db.get_sources(), await db.get_brands()
         )
+        for item in news:
+            if await db.url_exists(item['url']):
+                continue
+            _, text, kb = await queue_manager.render(item)
+            await queue_manager._send_post(item, text, kb, chat_id=message.chat.id)
+            return await message.answer(
+                "👆 Так пост выйдет в канал. В канал он не отправлен."
+            )
+    except Exception as e:
+        # Сбой сети, лимит Telegram и т. п. — админ должен узнать, а не ждать ответа
+        logger.error(f"/preview не сработал: {e}")
+        return await message.answer(f"⚠️ Не удалось подготовить пост: {html.escape(str(e))[:200]}")
     await message.answer("Новых подходящих новостей сейчас нет.")
 
 @router.message(Command("last"))

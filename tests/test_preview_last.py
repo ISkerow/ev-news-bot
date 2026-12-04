@@ -68,6 +68,23 @@ async def test_preview_sends_to_admin_not_channel(monkeypatch, admin):
     assert any("не отправлен" in r for r in admin.replies)
 
 
+async def test_preview_reports_error_to_admin(monkeypatch, admin):
+    """Пост не отправился (сеть, лимит Telegram) — админ получает сообщение, а не тишину."""
+    monkeypatch.setattr(main, "db", FakeDB())
+    monkeypatch.setattr(NewsParser, "fetch_rss", staticmethod(lambda *a, **k: _value([story()])))
+    monkeypatch.setattr(main.queue_manager, "render",
+                        lambda item: _value(("Заголовок", "текст поста", None)))
+
+    async def broken_send(item, text, kb, chat_id=None):
+        raise RuntimeError("сеть недоступна <timeout>")
+    monkeypatch.setattr(main.queue_manager, "_send_post", broken_send)
+
+    await main.cmd_preview(admin)
+
+    assert admin.replies[-1].startswith("⚠️ Не удалось подготовить пост")
+    assert "&lt;timeout&gt;" in admin.replies[-1]  # текст ошибки экранирован для HTML
+
+
 async def test_preview_skips_published_news(monkeypatch, admin):
     """Берётся первая неопубликованная новость, а не первая попавшаяся."""
     monkeypatch.setattr(main, "db", FakeDB(known={"https://site/1"}))
