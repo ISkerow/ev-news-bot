@@ -22,6 +22,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+from aiogram.utils.token import TokenValidationError
 
 import config
 from database import Database
@@ -77,7 +78,12 @@ def is_quiet_now(hour: int | None = None) -> bool:
     return hour >= start or hour < end  # окно через полночь, например 23-7
 
 
-bot = Bot(token=config.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+# Без токена или с опечаткой в нём — понятная подсказка вместо длинной ошибки aiogram
+try:
+    bot = Bot(token=config.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+except TokenValidationError:
+    sys.exit("BOT_TOKEN не задан или в нём опечатка. Скопируйте .env.example в .env "
+             "и впишите токен от @BotFather.")
 dp = Dispatcher(storage=MemoryStorage())
 router = Router()
 db = Database(config.DB_NAME)
