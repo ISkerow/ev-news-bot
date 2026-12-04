@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 
 import main
 
@@ -59,3 +60,19 @@ def test_html_special_chars_are_escaped():
     text = qm._build_text(item(), "Цена < 30 000 $ & скидка", "Плюс <b>бонус</b>")
     assert "&lt; 30 000 $ &amp;" in text
     assert "&lt;b&gt;бонус&lt;/b&gt;" in text
+
+
+def test_link_with_quote_and_ampersand_stays_intact():
+    """' и & в адресе экранируются: разметка не ломается, ссылка ведёт куда надо."""
+    url = "https://example.com/news?id=1&utm_source=rss&title=it's"
+    text = make_manager()._build_text(item(url=url), "Заголовок", "")
+
+    hrefs = []
+
+    class Links(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag == "a":
+                hrefs.append(dict(attrs)["href"])
+
+    Links().feed(text)
+    assert hrefs == [url]  # браузер и Telegram прочитают ровно исходный адрес

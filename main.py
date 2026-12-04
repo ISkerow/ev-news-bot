@@ -188,7 +188,8 @@ class QueueManager:
         if item.get('published'):
             mins = int((datetime.now(timezone.utc) - item['published']).total_seconds() // 60)
             footer_parts.append(f"{mins} мин назад" if mins < 60 else f"{mins // 60} ч назад")
-        footer_parts.append(f"<a href='{item['url']}'>Читать оригинал</a>")
+        # Адрес экранируем вместе с кавычками: ' или & в ссылке иначе ломают разметку
+        footer_parts.append(f"<a href='{html.escape(item['url'], quote=True)}'>Читать оригинал</a>")
         source_tag = ''.join(c for c in source if c.isalnum())
 
         # Экранируем < > & — иначе Telegram отклонит HTML-разметку
